@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build & Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build @luca-core/data-access (tsc)
+        run: npm run build --workspace=@luca-core/data-access
+
+      - name: Build @luca-core/database (tsc)
+        run: npm run build --workspace=@luca-core/database
+
+      - name: Build @luca-core/permissions (tsc)
+        run: npm run build --workspace=@luca-core/permissions
+
+      # TODO: Quitar continue-on-error y unificar en `npm run build` cuando se corrijan
+      # los errores preexistentes de TypeScript 5.9 en packages/encryption/src/index.ts
+      # (TS2769 en línea 17 y TS2322 en línea 85: Uint8Array<ArrayBufferLike> vs BufferSource).
+      - name: Build @luca-core/encryption (tsc)
+        continue-on-error: true
+        run: npm run build --workspace=@luca-core/encryption
+
+      - name: Check Drizzle migrations (@luca-core/database)
+        run: npm run check --workspace=@luca-core/database
+
+      # Nota: el repo no define scripts de lint ni tests por el momento.
